@@ -221,6 +221,7 @@ public class CharGrid implements Grid<Character> {
         }
         return result;
     }
+
     public char[] getCol(int col) {
         char[] result = new char[height];
         for (int y = 0; y < height; y++) {
@@ -229,9 +230,27 @@ public class CharGrid implements Grid<Character> {
         return result;
     }
 
+    /**
+     * Do any of the 8 adjacent cells match the given character?
+     */
+    public boolean hasAdjacent(Coord c, char ch) {
+        return c.adjacent8().stream()
+                .anyMatch(a -> getCell(a) == ch);
+    }
+
+    /**
+     * Count how many of the 8 adjacent cells match the given character
+     */
+    public long countAdjacent(Coord c, char ch) {
+        return c.adjacent8().stream()
+                .filter(a -> getCell(a) == ch)
+                .count();
+    }
+
     public Set<CharGrid> generateVariants() {
         return generateGridVariants(this);
     }
+
     public static Set<CharGrid> generateGridVariants(CharGrid grid) {
         Set<CharGrid> result = new HashSet<>();
         result.add(grid);
