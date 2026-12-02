@@ -5,6 +5,7 @@ import lombok.RequiredArgsConstructor;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Paths;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Stream;
 
@@ -15,7 +16,6 @@ public class Day2 {
     public static void main(String[] args) {
         List<String> inputFilenames = getInputFilenames(new Object(){});
         for (String inputFilename : inputFilenames) {
-            
             long start = System.currentTimeMillis();
             System.out.println(inputFilename);
             isTest = inputFilename.contains("test");
@@ -28,7 +28,7 @@ public class Day2 {
 
                 long part1 = robot.part1();
                 System.out.println("Part 1: " + part1);
-                long part2 = 0L;
+                long part2 = robot.part2();
                 System.out.println("Part 2: " + part2);
 
             } catch (IOException e) {
@@ -45,6 +45,10 @@ public class Day2 {
         final String input;
 
         public long part1() {
+            return distance(input);
+        }
+
+        long distance(String input) {
             long result=0L;
             char curr='r';
             for (char instruction : input.toCharArray()) {
@@ -52,9 +56,31 @@ public class Day2 {
                 int step = next.indexOf(instruction)+1;
                 result += step;
                 curr = instruction;
-                System.out.printf("%s %d -> %d %n", instruction, step, result);
             }
             return result;
+        }
+
+        public long part2() {
+            char[] charArray = input.toCharArray();
+            List<Character> chars = new ArrayList<>();
+            for (char c : charArray) {
+                chars.add(c);
+            }
+            StringBuilder optimal = new StringBuilder();
+
+            Character curr='r';
+            String best="rvbgyo";
+            while (!chars.isEmpty()) {
+                if (chars.contains(curr)) {
+                    optimal.append(curr);
+                    chars.remove(curr);
+                } else {
+                    best = best.substring(1);
+                    curr = best.charAt(0);
+                }
+            }
+//            System.out.println(optimal);
+            return distance(optimal.toString());
         }
     }
 }
