@@ -6,6 +6,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.stream.Stream;
 
@@ -61,13 +62,8 @@ public class Day2 {
         }
 
         public long part2() {
-            char[] charArray = input.toCharArray();
-            List<Character> chars = new ArrayList<>();
-            for (char c : charArray) {
-                chars.add(c);
-            }
+            List<Character> chars = new ArrayList<>(Arrays.stream(input.split("")).map(s -> s.charAt(0)).toList());
             StringBuilder optimal = new StringBuilder();
-
             Character curr='r';
             String best="rvbgyo";
             while (!chars.isEmpty()) {
