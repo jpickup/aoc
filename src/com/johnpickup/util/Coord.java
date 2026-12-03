@@ -134,6 +134,10 @@ public class Coord implements Comparable<Coord> {
         return result;
     }
 
+    public Coord add(Coord coord) {
+        return new Coord(this.x + coord.x, this.y + coord.y);
+    }
+
     public Coord calcDelta(Coord coord) {
         return new Coord(coord.x - this.x, coord.y - this.y);
     }
