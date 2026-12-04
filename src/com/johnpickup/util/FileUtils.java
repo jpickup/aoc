@@ -23,7 +23,7 @@ public class FileUtils {
         String prefix = resourceDirectory.getAbsolutePath() + "/" + day;
         createEmptyTestFileIfMissing(prefix + "-test.txt");
         createEmptyTestFileIfMissing(prefix + ".txt");
-        createEmptyTestFileIfMissing( resourceDirectory.getAbsolutePath() + "/instructions.txt");
+        //createEmptyTestFileIfMissing( resourceDirectory.getAbsolutePath() + "/instructions.txt");
         return Arrays.stream(resourceDirectory.listFiles((dir, name) ->
                         name.endsWith(".txt") && !name.startsWith("instructions")))
                 .map(file -> file.getAbsolutePath())
