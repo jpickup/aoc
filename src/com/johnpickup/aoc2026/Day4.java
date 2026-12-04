@@ -5,9 +5,7 @@ import lombok.RequiredArgsConstructor;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Paths;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.List;
+import java.util.*;
 import java.util.stream.Stream;
 
 import static com.johnpickup.util.FileUtils.getInputFilenames;
@@ -30,12 +28,11 @@ public class Day4 {
 
                 List<Barcode> barcodes = lines.stream().map(Barcode::new).toList();
 
-                int part1 = barcodes.stream().map(Barcode::part1).reduce(0, Integer::sum);
-                System.out.println("Part 1: " + part1);
+                //System.out.println("Part 1 (brute force): " + barcodes.stream().map(Barcode::solveBruteForce).reduce(0, Integer::sum));
+                System.out.println("Part 1: " + barcodes.stream().map(Barcode::solve).reduce(0, Integer::sum));
 
                 Barcode barcode = new Barcode(lines.stream().reduce("", (a,b) -> a + b));
-                long part2 = barcode.part1();
-                System.out.println("Part 2: " + part2);
+                System.out.println("Part 2: " + barcode.solve());
 
             } catch (IOException e) {
                 e.printStackTrace();
@@ -49,12 +46,32 @@ public class Day4 {
     static class Barcode {
         final String input;
 
-        public int part1() {
-            List<String> possibilities = generatePossibilities(input);
-            return possibilities.stream().map(this::repeatLength).min(Integer::compareTo).orElseThrow();
+        public int solve() {
+            for (int period = 1; period <= input.length(); period++) {
+                boolean valid = true;
+                for (int i = 0; i < period; i++) {
+                    Set<Character> chars = new HashSet<>();
+                    for (int j = i; j < input.length(); j += period) {
+                        if (input.charAt(j) != '?') {
+                            chars.add(input.charAt(j));
+                        }
+                    }
+                    if (chars.size() > 1) {
+                        valid = false;
+                        break;
+                    }
+                }
+                if (valid) return period;
+            }
+            throw new RuntimeException("No solution found");
         }
 
-        private int repeatLength(String s) {
+        public int solveBruteForce() {
+            List<String> possibilities = generatePossibilities(input);
+            return possibilities.stream().map(Barcode::repeatLength).min(Integer::compareTo).orElseThrow();
+        }
+
+        static int repeatLength(String s) {
             for (int i = 1; i < s.length(); i++) {
                 if (isRepeat(s, s.substring(0, i))) {
                     return i;
@@ -63,7 +80,7 @@ public class Day4 {
             return s.length();
         }
 
-        private boolean isRepeat(String s, String substring) {
+        static boolean isRepeat(String s, String substring) {
             for (int i = 0; i < s.length(); i++) {
                 if (s.charAt(i) != substring.charAt(i % substring.length())) return false;
             }
@@ -96,36 +113,6 @@ public class Day4 {
 
         private List<String> appendCharToAll(List<String> strings, char c) {
             return strings.stream().map(s -> s + c).toList();
-        }
-
-        private Solution findSolution(String input) {
-            if (input.isEmpty()) return Solution.EMPTY;
-            return null;
-        }
-    }
-
-    @RequiredArgsConstructor
-    static class Solution {
-        public static final Solution EMPTY = new Solution("", "");
-        final String target;
-        final String sequence;
-        boolean isValid() {
-            for (int i = 0; i < target.length(); i++) {
-                if (!matches(target.charAt(i), sequence.charAt(i % sequence.length()))) return false;
-            }
-            return true;
-        }
-
-        static boolean matches(char target, char sequence) {
-            return (target=='?') || (target == sequence);
-        }
-
-        int length() {
-            return sequence.length();
-        }
-
-        Solution join(Solution other) {
-            return new Solution("","");
         }
     }
 }
