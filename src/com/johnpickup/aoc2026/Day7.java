@@ -49,7 +49,7 @@ public class Day7 {
 
                 locations.forEach(l ->
                         Optional.ofNullable(l.calculate())
-                                .ifPresent(l1 -> System.out.printf("%s %s%n", l.name, l1)));
+                                .ifPresent(l1 -> System.out.printf("%s %d %d%n", l.name, l1.getX(), l1.getY())));
 
                 String part2 = "";
                 System.out.println("Part 2: " + part2);
