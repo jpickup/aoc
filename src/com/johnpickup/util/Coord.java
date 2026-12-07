@@ -151,4 +151,8 @@ public class Coord implements Comparable<Coord> {
         if (dx == 0 && dy == -1) return Direction.SOUTH;
         throw new RuntimeException("Other coordinate is not adjacent");
     }
+
+    public Coord inverse() {
+        return new Coord(-x, -y);
+    }
 }
