@@ -11,7 +11,6 @@ import java.util.Spliterator;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
-import java.util.stream.StreamSupport;
 
 @RequiredArgsConstructor
 @Getter
@@ -124,7 +123,14 @@ public class CharGrid implements Grid<Character> {
 
     @Override
     public Stream<Coord> allCells() {
-        return StreamSupport.stream(cellSpliterator(), false);
+        // for some reason this returns dupes, so reverting to a simpler solution
+        //return StreamSupport.stream(cellSpliterator(), false);
+        Set<Coord> result = new HashSet<>();
+        for (int x = 0; x < getWidth(); x++)
+            for (int y = 0; y < getHeight(); y++)
+                result.add(new Coord(x, y));
+
+        return result.stream();
     }
 
     private Spliterator<Coord> cellSpliterator() {
