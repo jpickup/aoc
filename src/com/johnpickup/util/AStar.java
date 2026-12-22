@@ -6,7 +6,6 @@ import lombok.Setter;
 import lombok.ToString;
 
 import java.util.*;
-import java.util.stream.Collectors;
 
 public abstract class AStar<State> {
 
@@ -20,68 +19,47 @@ public abstract class AStar<State> {
 
   public List<State> solve() {
     PriorityQueue<Node<State>> open = new PriorityQueue<>(Node::compareF);
-    Map<State, Node<State>> openMap = new HashMap<>();
-    Map<State, Node<State>> closedMap = new HashMap<>();
+    Map<State, Long> bestG = new HashMap<>();
 
     Node<State> initialNode = node(initialState());
     initialNode.g = 0;
     initialNode.h = h(initialNode.state);
     initialNode.f = initialNode.h;
     open.add(initialNode);
-    openMap.put(initialNode.state, initialNode);
+    bestG.put(initialNode.state, 0L);
     
     while (!open.isEmpty()) {
-      Node<State> current = open.remove();
-      openMap.remove(current.state);
+      Node<State> current = open.poll();
+      
+      // Skip stale entries: if we've seen this state with a better g-cost, skip
+      if (bestG.containsKey(current.state) && bestG.get(current.state) < current.g) {
+        continue;
+      }
       
       if (current.state.equals(targetState())) {
         return constructPath(current);
       }
 
-      closedMap.put(current.state, current);
-
-      Set<Node<State>> adjacent = adjacentStates(current.state).stream()
-              .map(s -> node(s, current))
-              .collect(Collectors.toSet());
+      Collection<State> adjacentStates = adjacentStates(current.state);
       
-      for (Node<State> neighbour : adjacent) {
-          long tentativeG = current.g + delta_g(current.state, neighbour.state);
+      for (State nextState : adjacentStates) {
+          long tentativeG = current.g + delta_g(current.state, nextState);
           
-          // Check if already in open set
-          Node<State> openNode = openMap.get(neighbour.state);
-          if (openNode != null) {
-            // If new path is better, update the existing node
-            if (tentativeG < openNode.g) {
-              open.remove(openNode);
-              openNode.g = tentativeG;
-              openNode.f = tentativeG + openNode.h;
-              openNode.parent = current;
-              open.add(openNode);
-            }
+          // Skip if we've already found a better path to this state
+          if (bestG.containsKey(nextState) && bestG.get(nextState) <= tentativeG) {
             continue;
           }
           
-          // Check if already in closed set
-          Node<State> closedNode = closedMap.get(neighbour.state);
-          if (closedNode != null) {
-            // If new path is better, reopen the node
-            if (tentativeG < closedNode.g) {
-              closedMap.remove(neighbour.state);
-              closedNode.g = tentativeG;
-              closedNode.f = tentativeG + closedNode.h;
-              closedNode.parent = current;
-              open.add(closedNode);
-              openMap.put(neighbour.state, closedNode);
-            }
-            continue;
-          }
-          
-          // New state, add to open set
+          // Create new node with better path
+          Node<State> neighbour = node(nextState, current);
           neighbour.g = tentativeG;
-          neighbour.h = h(neighbour.state);
-          neighbour.f = neighbour.g + neighbour.h;
+          neighbour.h = h(nextState);
+          neighbour.f = tentativeG + neighbour.h;
+          
+          // Record this as the best g-score for this state
+          bestG.put(nextState, tentativeG);
+          
           open.add(neighbour);
-          openMap.put(neighbour.state, neighbour);
       }
     }
     throw new RuntimeException("Failed to find solution");

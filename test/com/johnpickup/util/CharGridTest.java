@@ -38,4 +38,13 @@ public class CharGridTest {
         assertThat(threeByThree.rotateClockwise().rotateClockwise().rotateClockwise().rotateClockwise(), is(threeByThree));
         assertThat(threeByThree.rotateClockwise().rotateClockwise(), is(threeByThree.flipHorizontal().flipVertical()));
     }
+
+    @Test
+    public void allCellsHasNoDupes() {
+        assertThat(twoByTwo.allCells().toList().size(), is(4));
+        assertThat(threeByThree.allCells().toList().size(), is(9));
+        assertThat(threeByFour.allCells().toList().size(), is(12));
+        assertThat(fourByFour.allCells().toList().size(), is(16));
+        assertThat(fiveByFive.allCells().toList().size(), is(25));
+    }
 }
