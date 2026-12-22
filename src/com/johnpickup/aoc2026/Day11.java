@@ -1,14 +1,12 @@
 package com.johnpickup.aoc2026;
 
+import com.johnpickup.util.Range;
 import lombok.RequiredArgsConstructor;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Paths;
-import java.util.Collections;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Set;
+import java.util.*;
 import java.util.stream.Stream;
 
 import static com.johnpickup.util.FileUtils.getInputFilenames;
@@ -48,20 +46,43 @@ public class Day11 {
             acc = start;
             for (Instruction instruction : instructions) {
                 acc = instruction.apply(acc);
+                //System.out.printf("%s -> %s%n", instruction, acc);
             }
             return acc;
         }
 
         public long part2(long target) {
-            Set<Long> result = Collections.singleton(target);
+            Set<Range<Long>> result = Collections.singleton(new Range<>(target, target));
             for (int i = instructions.size()-1; i >=0; i--) {
                 result = instructions.get(i).possibleInputs(result);
+                result = mergeRanges(result);
+                //System.out.printf("%s -> %s%n", instructions.get(i), result);
             }
-            System.out.println(result);
-            //return result.stream().filter(r -> part1(r) == target).count();
-            return result.size();
+//            List<Range<Long>> sortedResult = new ArrayList<>(result);
+//            sortedResult.sort(Range::compareTo);
+//            System.out.println(sortedResult);
+            return result.stream().map(r -> r.getUpper()-r.getLower()+1).reduce(0L, Long::sum);
         }
 
+        private static Set<Range<Long>> mergeRanges(Set<Range<Long>> ranges) {
+            List<Range<Long>> sortedRanges = new ArrayList<>(ranges);
+            sortedRanges.sort(Range::compareTo);
+            Set<Range<Long>> result = new HashSet<>();
+            Range<Long> joined = null;
+            for (Range<Long> sortedRange : sortedRanges) {
+                if (joined == null) {
+                    joined = sortedRange;
+                } else if (joined.getUpper() + 1 >= sortedRange.getLower()) {
+                    joined = new Range<>(Math.min(joined.getLower(), sortedRange.getLower()),
+                            Math.max(joined.getUpper(), sortedRange.getUpper()));
+                } else {
+                    result.add(joined);
+                    joined = sortedRange;
+                }
+            }
+            if (joined != null) result.add(joined);
+            return result;
+        }
     }
 
     static abstract class Instruction {
@@ -78,10 +99,10 @@ public class Day11 {
         }
 
         public abstract long apply(long acc);
-        public abstract Set<Long> reverseApply(long output);
+        public abstract Set<Range<Long>> reverseApply(Range<Long> output);
 
-        public Set<Long> possibleInputs(Set<Long> outputs) {
-            Set<Long> result = new HashSet<>();
+        public Set<Range<Long>> possibleInputs(Set<Range<Long>> outputs) {
+            Set<Range<Long>> result = new HashSet<>();
             outputs.forEach(o -> result.addAll(reverseApply(o)));
             return result;
         }
@@ -99,12 +120,17 @@ public class Day11 {
         }
 
         @Override
-        public Set<Long> reverseApply(long output) {
-            Set<Long> inputs = new HashSet<>();
-            long potential = output - value;
-            if (conditional.apply(potential)) inputs.add(potential);
-            if (!conditional.apply(output)) inputs.add(output);
+        public Set<Range<Long>> reverseApply(Range<Long> output) {
+            Set<Range<Long>> inputs = new HashSet<>();
+            Range<Long> potential = new Range<>(output.getLower() - value, output.getUpper() - value);
+            inputs.addAll(conditional.matchingRanges(potential));
+            inputs.addAll(conditional.notMatchingRanges(output));
             return inputs;
+        }
+
+        @Override
+        public String toString() {
+            return String.format("%s +%d ",conditional, value);
         }
     }
 
@@ -120,23 +146,30 @@ public class Day11 {
         }
 
         @Override
-        public Set<Long> reverseApply(long output) {
-            Set<Long> inputs = new HashSet<>();
-            long potential = value - output;
-            if (conditional.apply(potential)) inputs.add(potential);
-            if (!conditional.apply(output)) inputs.add(output);
+        public Set<Range<Long>> reverseApply(Range<Long> output) {
+            Set<Range<Long>> inputs = new HashSet<>();
+            Range<Long> potential = new Range<>(value - output.getLower(), value - output.getUpper());
+            inputs.addAll(conditional.matchingRanges(potential));
+            inputs.addAll(conditional.notMatchingRanges(output));
             return inputs;
+        }
+
+        @Override
+        public String toString() {
+            return String.format("%s %d-X",conditional, value);
         }
     }
 
     static abstract class Conditional {
         public abstract boolean apply(long acc);
-        public abstract List<Boolean> possibleValues();
+        public abstract Set<Range<Long>> matchingRanges(Range<Long> range);
+        public abstract Set<Range<Long>> notMatchingRanges(Range<Long> range);
+
         static Conditional parse(String s) {
             if (s.trim().isEmpty()) return new Always();
             String[] parts = s.split(" ");
             return switch (parts[1]) {
-                case ">" -> new Greater(Long.parseLong(parts[2]));
+                case ">" -> new GreaterThan(Long.parseLong(parts[2]));
                 case "<" -> new LessThan(Long.parseLong(parts[2]));
                 default -> throw new RuntimeException("Unknown condition " + s);
             };
@@ -151,8 +184,18 @@ public class Day11 {
         }
 
         @Override
-        public List<Boolean> possibleValues() {
-            return List.of(true);
+        public Set<Range<Long>> matchingRanges(Range<Long> range) {
+            return Set.of(range);
+        }
+
+        @Override
+        public Set<Range<Long>> notMatchingRanges(Range<Long> range) {
+            return Set.of();
+        }
+
+        @Override
+        public String toString() {
+            return "";
         }
     }
 
@@ -167,13 +210,27 @@ public class Day11 {
         }
 
         @Override
-        public List<Boolean> possibleValues() {
-            return List.of(false, true);
+        public Set<Range<Long>> matchingRanges(Range<Long> range) {
+            if (range.getLower() > value) return Set.of();      // no match
+            if (range.getUpper() < value) return Set.of(range); // all match
+            return Set.of(new Range<>(range.getLower(), value-1));
+        }
+
+        @Override
+        public Set<Range<Long>> notMatchingRanges(Range<Long> range) {
+            if (range.getLower() > value) return Set.of(range);     // all mismatch
+            if (range.getUpper() < value) return Set.of();          // no mismatch
+            return Set.of(new Range<>(value, range.getUpper()));
+        }
+
+        @Override
+        public String toString() {
+            return String.format("<%d", value);
         }
     }
 
     @RequiredArgsConstructor
-    static class Greater extends Conditional {
+    static class GreaterThan extends Conditional {
         final long value;
         @Override
         public boolean apply(long acc) {
@@ -181,8 +238,22 @@ public class Day11 {
         }
 
         @Override
-        public List<Boolean> possibleValues() {
-            return List.of(false, true);
+        public Set<Range<Long>> matchingRanges(Range<Long> range) {
+            if (range.getLower() > value) return Set.of(range);     // all mismatch
+            if (range.getUpper() < value) return Set.of();          // no mismatch
+            return Set.of(new Range<>(value+1, range.getUpper()));
+        }
+
+        @Override
+        public Set<Range<Long>> notMatchingRanges(Range<Long> range) {
+            if (range.getLower() > value) return Set.of();      // no match
+            if (range.getUpper() < value) return Set.of(range); // all match
+            return Set.of(new Range<>(range.getLower(), value));
+        }
+
+        @Override
+        public String toString() {
+            return String.format(">%d", value);
         }
     }
 
