@@ -1,7 +1,6 @@
 package com.johnpickup.aoc2026;
 
-import com.johnpickup.util.CharGrid;
-import com.johnpickup.util.Coord;
+import com.johnpickup.util.*;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -12,10 +11,12 @@ import java.util.stream.Stream;
 
 import static com.johnpickup.util.FileUtils.getInputFilenames;
 
+
 public class Day9 {
     static boolean isTest;
+
     public static void main(String[] args) {
-        List<String> inputFilenames = getInputFilenames(new Object(){});
+        List<String> inputFilenames = getInputFilenames("2026", "Day9");
         for (String inputFilename : inputFilenames) {
             long start = System.currentTimeMillis();
             System.out.println(inputFilename);
@@ -29,8 +30,7 @@ public class Day9 {
                 CircuitBoard circuitBoard = new CircuitBoard(lines);
 
                 System.out.println("Part 1: " + circuitBoard.part1());
-                long part2 = 0L;
-                System.out.println("Part 2: " + part2);
+                System.out.println("Part 2: " + circuitBoard.part2());
 
             } catch (IOException e) {
                 e.printStackTrace();
@@ -51,36 +51,29 @@ public class Day9 {
         public static final char WEST_NORTH = 'J';
         public static final char EAST_NORTH = 'L';
         final CharGrid grid;
+
         CircuitBoard(List<String> lines) {
             grid = new CharGrid(lines);
         }
 
-        public long part1() {
-            //testCost();
-//            System.out.println("Before");
-//            System.out.println(grid);
-            solve();
-//            System.out.println("After");
-//            System.out.println(grid);
-            return calcCost(grid);
+        CircuitBoard(CharGrid sourceGrid) {
+            grid = new CharGrid(sourceGrid);
         }
 
-        private void testCost() {
-            String test = """
-                    F-7
-                    |#|
-                    L-J
-                    """;
-            List<String> l = Arrays.stream(test.split("\n")).filter(s -> !s.isEmpty()).toList();
-            CharGrid grid = new CharGrid(l);
-            System.out.println(calcCost(grid));
+        @Override
+        public String toString() {
+            return grid.toString();
+        }
+
+        public long part1() {
+            solve();
+            return calcCost(grid);
         }
 
         void solve() {
             int solved;
             do {
                 solved = solveStep();
-                //System.out.println(grid);
             } while (solved > 0);
         }
 
@@ -88,8 +81,9 @@ public class Day9 {
             int result = 0;
             Set<Coord> unknowns = grid.findCells(UNKNOWN);
             for (Coord unknown : unknowns) {
-                char found = solveCell(unknown);
-                if (found != UNKNOWN) {
+                Set<Character> possible = possibleValues(unknown);
+                if (possible.size() == 1) {
+                    char found = possible.stream().findFirst().orElseThrow();
                     grid.setCell(unknown, found);
                     result++;
                 }
@@ -97,105 +91,80 @@ public class Day9 {
             return result;
         }
 
-        private char solveCell(Coord unknown) {
-            Character north = grid.getCell(unknown.north());
-            Character south = grid.getCell(unknown.south());
-            Character east = grid.getCell(unknown.east());
-            Character west = grid.getCell(unknown.west());
-
-            int unknownCount = (north== UNKNOWN ?1:0)
-                    + (south== UNKNOWN ?1:0)
-                    + (east== UNKNOWN ?1:0)
-                    + (west== UNKNOWN ?1:0);
-
-            int knownCount = (north!= UNKNOWN ?1:0)
-                    + (south!= UNKNOWN ?1:0)
-                    + (east!= UNKNOWN ?1:0)
-                    + (west!= UNKNOWN ?1:0);
-
-            boolean connectNorth = north == NORTH_SOUTH || north == EAST_SOUTH || north == WEST_SOUTH;
-            boolean connectSouth = south == NORTH_SOUTH || south == WEST_NORTH || south == EAST_NORTH;
-            boolean connectWest = west == EAST_SOUTH || west == EAST_NORTH || west == EAST_WEST;
-            boolean connectEast = east == WEST_SOUTH || east == WEST_NORTH || east == EAST_WEST;
-
-            boolean blockWest = west == BOUNDARY || west == BLOCKED || west == WEST_SOUTH || west == NORTH_SOUTH || west == WEST_NORTH;
-            boolean blockEast = east == BOUNDARY || east == BLOCKED || east == EAST_SOUTH || east == NORTH_SOUTH || east == EAST_NORTH;
-            boolean blockNorth = north == BOUNDARY || north == BLOCKED || north == EAST_WEST || north == EAST_NORTH || north == WEST_NORTH;
-            boolean blockSouth = south == BOUNDARY || south == BLOCKED || south == EAST_WEST || south == WEST_SOUTH || south == EAST_SOUTH;
-
-            int connectCount = (connectNorth?1:0)
-                    + (connectSouth?1:0)
-                    + (connectEast?1:0)
-                    + (connectWest?1:0);
-
-            int blockedCount = (blockNorth?1:0)
-                    + (blockSouth?1:0)
-                    + (blockEast?1:0)
-                    + (blockWest?1:0);
-
-            boolean canSolve = false;
-            if (blockedCount == 2 && connectCount == 0) canSolve = true;
-            if (connectCount == 2) canSolve = true;
-            if (connectCount == 1 && unknownCount == 1) canSolve = true;
-
-            if (!canSolve) return UNKNOWN;
-
-            // | is a vertical trace. It connects to the tiles above and below it.
-            if (!connectEast && !connectWest &&
-                    ((connectNorth && !blockSouth)
-                            || (connectSouth & !blockNorth)
-                            || (blockEast && blockWest)))
-                return NORTH_SOUTH;
-
-            // - is a horizontal trace. It connects to its left and right.
-            if (!connectNorth && !connectSouth &&
-                    ((connectEast && !blockWest)
-                            || (connectWest & !blockEast)
-                            || (blockNorth & blockSouth)))
-                return EAST_WEST;
-
-            // F connects to the tile below it and the tile to the right.
-            if (!connectNorth && !connectWest) {
-                if ((connectEast && !blockSouth) || (connectSouth & !blockEast))
-                    return EAST_SOUTH;
-                if ((blockNorth && blockWest && !blockSouth && !blockEast))
-                    return EAST_SOUTH;
+        private Set<Character> possibleValues(Coord unknown) {
+            Set<Character> result = new HashSet<>(ALL_CONNECTORS);
+            for (Direction direction : Direction.values()) {
+                Character cellInDirection = grid.getCell(unknown.move(direction, 1));
+                Set<Character> possible = VALID_COMING_FROM.get(p(cellInDirection, direction.opposite()));
+                result = Sets.intersection(result, possible);
             }
+            return result;
+        }
 
-            // 7 connects to the tile below it and the tile to the left.
-            if (!connectNorth && !connectEast) {
-                if ((connectWest && !blockSouth) || (connectSouth & !blockWest))
-                    return WEST_SOUTH;
-                if ((blockNorth && !blockWest && !blockSouth && blockEast))
-                    return WEST_SOUTH;
-            }
+        private static final Set<Character> ALL_CONNECTORS = Set.of(NORTH_SOUTH, EAST_WEST, EAST_SOUTH, WEST_SOUTH, WEST_NORTH, EAST_NORTH);
+        private static final Set<Character> NORTH_CONNECTORS = Set.of(NORTH_SOUTH, WEST_NORTH, EAST_NORTH);
+        private static final Set<Character> NOT_NORTH_CONNECTORS = Set.of(EAST_WEST, WEST_SOUTH, EAST_SOUTH);
+        private static final Set<Character> SOUTH_CONNECTORS = Set.of(NORTH_SOUTH, WEST_SOUTH, EAST_SOUTH);
+        private static final Set<Character> NOT_SOUTH_CONNECTORS = Set.of(EAST_WEST, WEST_NORTH, EAST_NORTH);
+        private static final Set<Character> EAST_CONNECTORS = Set.of(EAST_NORTH, EAST_SOUTH, EAST_WEST);
+        private static final Set<Character> NOT_EAST_CONNECTORS = Set.of(WEST_NORTH, WEST_SOUTH, NORTH_SOUTH);
+        private static final Set<Character> WEST_CONNECTORS = Set.of(WEST_NORTH, WEST_SOUTH, EAST_WEST);
+        private static final Set<Character> NOT_WEST_CONNECTORS = Set.of(EAST_NORTH, EAST_SOUTH, NORTH_SOUTH);
+        private static final Map<Pair<Character, Direction>, Set<Character>> VALID_COMING_FROM = new HashMap<>();
+        
+        static {
+            VALID_COMING_FROM.put(p(NORTH_SOUTH, Direction.NORTH), SOUTH_CONNECTORS);
+            VALID_COMING_FROM.put(p(NORTH_SOUTH, Direction.SOUTH), NORTH_CONNECTORS);
+            VALID_COMING_FROM.put(p(NORTH_SOUTH, Direction.EAST), NOT_WEST_CONNECTORS);
+            VALID_COMING_FROM.put(p(NORTH_SOUTH, Direction.WEST), NOT_EAST_CONNECTORS);
 
-            // L connects to the tile above it and the tile to the right.
-            if (!connectSouth && !connectWest) {
-                if ((connectEast && !blockNorth) || (connectNorth & !blockEast))
-                    return EAST_NORTH;
-                if ((blockSouth && !blockEast && !blockNorth && blockWest))
-                    return EAST_NORTH;
-            }
+            VALID_COMING_FROM.put(p(EAST_WEST, Direction.NORTH), NOT_SOUTH_CONNECTORS);
+            VALID_COMING_FROM.put(p(EAST_WEST, Direction.SOUTH), NOT_NORTH_CONNECTORS);
+            VALID_COMING_FROM.put(p(EAST_WEST, Direction.EAST), WEST_CONNECTORS);
+            VALID_COMING_FROM.put(p(EAST_WEST, Direction.WEST), EAST_CONNECTORS);
 
-            // J connects to the tile above it and the tile to the left.
-            if (!connectSouth && !connectEast) {
-                if ((connectWest && !blockNorth) || (connectNorth & !blockWest))
-                    return WEST_NORTH;
-                if ((blockSouth && !blockWest && !blockNorth && blockEast))
-                    return WEST_NORTH;
-            }
+            VALID_COMING_FROM.put(p(EAST_SOUTH, Direction.NORTH), NOT_SOUTH_CONNECTORS);
+            VALID_COMING_FROM.put(p(EAST_SOUTH, Direction.SOUTH), NORTH_CONNECTORS);
+            VALID_COMING_FROM.put(p(EAST_SOUTH, Direction.EAST), WEST_CONNECTORS);
+            VALID_COMING_FROM.put(p(EAST_SOUTH, Direction.WEST), NOT_EAST_CONNECTORS);
 
-            return UNKNOWN;
+            VALID_COMING_FROM.put(p(WEST_SOUTH, Direction.NORTH), NOT_SOUTH_CONNECTORS);
+            VALID_COMING_FROM.put(p(WEST_SOUTH, Direction.SOUTH), NORTH_CONNECTORS);
+            VALID_COMING_FROM.put(p(WEST_SOUTH, Direction.EAST), NOT_WEST_CONNECTORS);
+            VALID_COMING_FROM.put(p(WEST_SOUTH, Direction.WEST), EAST_CONNECTORS);
+
+            VALID_COMING_FROM.put(p(WEST_NORTH, Direction.NORTH), SOUTH_CONNECTORS);
+            VALID_COMING_FROM.put(p(WEST_NORTH, Direction.SOUTH), NOT_NORTH_CONNECTORS);
+            VALID_COMING_FROM.put(p(WEST_NORTH, Direction.EAST), NOT_WEST_CONNECTORS);
+            VALID_COMING_FROM.put(p(WEST_NORTH, Direction.WEST), EAST_CONNECTORS);
+
+            VALID_COMING_FROM.put(p(EAST_NORTH, Direction.NORTH), SOUTH_CONNECTORS);
+            VALID_COMING_FROM.put(p(EAST_NORTH, Direction.SOUTH), NOT_NORTH_CONNECTORS);
+            VALID_COMING_FROM.put(p(EAST_NORTH, Direction.EAST), WEST_CONNECTORS);
+            VALID_COMING_FROM.put(p(EAST_NORTH, Direction.WEST), NOT_EAST_CONNECTORS);
+
+            VALID_COMING_FROM.put(p(UNKNOWN, Direction.NORTH), ALL_CONNECTORS);
+            VALID_COMING_FROM.put(p(UNKNOWN, Direction.SOUTH), ALL_CONNECTORS);
+            VALID_COMING_FROM.put(p(UNKNOWN, Direction.EAST), ALL_CONNECTORS);
+            VALID_COMING_FROM.put(p(UNKNOWN, Direction.WEST), ALL_CONNECTORS);
+
+            VALID_COMING_FROM.put(p(BOUNDARY, Direction.NORTH), NOT_SOUTH_CONNECTORS);
+            VALID_COMING_FROM.put(p(BOUNDARY, Direction.SOUTH), NOT_NORTH_CONNECTORS);
+            VALID_COMING_FROM.put(p(BOUNDARY, Direction.EAST), NOT_WEST_CONNECTORS);
+            VALID_COMING_FROM.put(p(BOUNDARY, Direction.WEST), NOT_EAST_CONNECTORS);
+
+            VALID_COMING_FROM.put(p(BLOCKED, Direction.NORTH), NOT_SOUTH_CONNECTORS);
+            VALID_COMING_FROM.put(p(BLOCKED, Direction.SOUTH), NOT_NORTH_CONNECTORS);
+            VALID_COMING_FROM.put(p(BLOCKED, Direction.EAST), NOT_WEST_CONNECTORS);
+            VALID_COMING_FROM.put(p(BLOCKED, Direction.WEST), NOT_EAST_CONNECTORS);
+        }
+
+        private static Pair<Character, Direction> p(Character c, Direction d) {
+            return new Pair<>(c, d);
         }
 
         static Map<Character, Long> costs = new HashMap<>();
-        // | takes 2 microseconds to print.
-        // - takes 3 microseconds to print.
-        // F takes 5 microseconds to print.
-        // 7 takes 7 microseconds to print.
-        // L takes 11 microseconds to print.
-        // J takes 13 microseconds to print.
+
         static {
             costs.put('.', 0L);
             costs.put('#', 0L);
@@ -208,7 +177,6 @@ public class Day9 {
         }
 
         static private long calcCost(CharGrid grid) {
-            // TODO: bug in allCells - it returns dupes!
             Set<Coord> allCells = grid.allCells().collect(Collectors.toSet());
             return allCells.stream()
                     .map(c -> cellCost(grid, c))
@@ -216,12 +184,170 @@ public class Day9 {
         }
 
         static private long cellCost(CharGrid grid, Coord coord) {
-            // position factor. The position factor starts at 1; it goes up by 1 for each tile between this tile
-            // and the top edge of the board, and it goes up by 1000 for each tile between this tile and the left edge of the board.
             long cost = costs.get(grid.getCell(coord))
                     * (1 + (coord.getY()) + (coord.getX() * 1000L));
-            //System.out.printf("%s %s %d%n", coord, grid.getCell(coord), cost);
             return cost;
+        }
+
+        public long part2() {
+            System.out.println("Initial board:");
+            System.out.println(grid);
+            
+            solve();
+            
+            System.out.println("After constraint propagation:");
+            System.out.println(grid);
+            System.out.println("Unknowns remaining: " + grid.findCells(UNKNOWN).size());
+            
+            CircuitBoard solution = findSolutionOptimized(this);
+            if (solution == null) {
+                throw new RuntimeException("No solution found");
+            }
+            System.out.println("Solution:");
+            System.out.println(solution);
+            return calcCost(solution.grid);
+        }
+
+        /**
+         * Optimized search with:
+         * 1. Choose cell with fewest options first (MRV heuristic)
+         * 2. Early pruning on loop detection
+         * 3. Minimal copying
+         */
+        private static CircuitBoard findSolutionOptimized(CircuitBoard board) {
+            board.solve();
+            
+            if (board.isComplete()) {
+                return board.hasSmallLoop() ? null : board;
+            }
+            
+            Coord bestUnknown = null;
+            Set<Character> bestOptions = null;
+            int minOptions = Integer.MAX_VALUE;
+            
+            for (Coord unknown : board.grid.findCells(UNKNOWN)) {
+                Set<Character> options = board.possibleValues(unknown);
+                if (options.isEmpty()) {
+                    return null; // Dead end
+                }
+                if (options.size() < minOptions) {
+                    minOptions = options.size();
+                    bestUnknown = unknown;
+                    bestOptions = options;
+                }
+            }
+            
+            if (bestUnknown == null) {
+                return null;
+            }
+            
+            for (Character option : bestOptions) {
+                CircuitBoard copy = new CircuitBoard(board.grid);
+                copy.grid.setCell(bestUnknown, option);
+                
+                copy.solve();
+                
+                if (copy.hasSmallLoop()) {
+                    continue;
+                }
+                
+                CircuitBoard solution = findSolutionOptimized(copy);
+                if (solution != null) {
+                    return solution;
+                }
+            }
+            
+            return null;
+        }
+
+        private boolean isComplete() {
+            return grid.findCells(UNKNOWN).isEmpty();
+        }
+
+        /**
+         * Optimized loop detection - only check newly placed connectors
+         */
+        private boolean hasSmallLoop() {
+            Set<Coord> knownCells = getKnownCells();
+            int singleLoopSize = grid.size() - grid.findCells(BLOCKED).size();
+            
+            Set<Coord> visited = new HashSet<>();
+            
+            while (!knownCells.isEmpty()) {
+                Coord start = knownCells.iterator().next();
+                
+                // Follow this component
+                Set<Coord> component = new HashSet<>();
+                boolean isLoop = followComponent(start, component);
+                
+                knownCells.removeAll(component);
+                visited.addAll(component);
+                
+                if (isLoop && component.size() < singleLoopSize) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        private boolean followComponent(Coord start, Set<Coord> component) {
+            Coord prev = null;
+            Coord curr = start;
+            
+            while (curr != null && !component.contains(curr)) {
+                component.add(curr);
+                Set<Coord> neighbors = connected(curr);
+                neighbors.remove(prev);
+                prev = curr;
+                curr = neighbors.isEmpty() ? null : neighbors.iterator().next();
+            }
+            
+            return curr != null && curr.equals(start);
+        }
+
+        private Set<Coord> getKnownCells() {
+            Set<Coord> result = new HashSet<>();
+            for (Character connector : ALL_CONNECTORS) {
+                result.addAll(grid.findCells(connector));
+            }
+            return result;
+        }
+
+        private Set<Coord> connected(Coord c) {
+            Set<Coord> result = new HashSet<>();
+            char cell = grid.getCell(c);
+            switch (cell) {
+                case NORTH_SOUTH:
+                    result.addAll(ifKnown(c.north()));
+                    result.addAll(ifKnown(c.south()));
+                    break;
+                case EAST_WEST:
+                    result.addAll(ifKnown(c.east()));
+                    result.addAll(ifKnown(c.west()));
+                    break;
+                case EAST_NORTH:
+                    result.addAll(ifKnown(c.north()));
+                    result.addAll(ifKnown(c.east()));
+                    break;
+                case WEST_NORTH:
+                    result.addAll(ifKnown(c.north()));
+                    result.addAll(ifKnown(c.west()));
+                    break;
+                case EAST_SOUTH:
+                    result.addAll(ifKnown(c.south()));
+                    result.addAll(ifKnown(c.east()));
+                    break;
+                case WEST_SOUTH:
+                    result.addAll(ifKnown(c.south()));
+                    result.addAll(ifKnown(c.west()));
+                    break;
+            }
+            return result;
+        }
+
+        private Set<Coord> ifKnown(Coord c) {
+            char cell = grid.getCell(c);
+            return (cell == UNKNOWN || cell == BLOCKED || cell == BOUNDARY) ? Set.of() : Set.of(c);
         }
     }
 }
