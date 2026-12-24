@@ -127,11 +127,12 @@ public class Coord implements Comparable<Coord> {
     }
 
     public Coord move(Direction direction, int distance) {
-        Coord result = new Coord(this);
-        for (int i = 0; i < distance; i++) {
-            result = direction.apply(result);
-        }
-        return result;
+        return switch (direction) {
+            case NORTH -> add(new Coord(0, -distance));
+            case SOUTH -> add(new Coord(0, distance));
+            case EAST -> add(new Coord(-distance, 0));
+            case WEST -> add(new Coord(distance, 0));
+        };
     }
 
     public Coord add(Coord coord) {
