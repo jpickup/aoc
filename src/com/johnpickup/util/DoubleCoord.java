@@ -9,7 +9,7 @@ import java.util.List;
 @RequiredArgsConstructor
 @Data
 public class DoubleCoord implements Comparable<DoubleCoord> {
-    public static final DoubleCoord ORIGIN = new DoubleCoord(0, 0);
+    public static final DoubleCoord ORIGIN = new DoubleCoord(0d, 0d);
     final double x;
     final double y;
 
