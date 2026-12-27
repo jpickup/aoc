@@ -4,7 +4,6 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.util.List;
-import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import static com.johnpickup.util.FileUtils.getInputFilenames;
@@ -21,7 +20,7 @@ public class Template {
             try (Stream<String> stream = Files.lines(Paths.get(inputFilename))) {
                 List<String> lines = stream
                         .filter(s -> !s.isEmpty())
-                        .collect(Collectors.toList());
+                        .toList();
 
                 long part1 = 0L;
                 System.out.println("Part 1: " + part1);
