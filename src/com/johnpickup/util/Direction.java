@@ -10,6 +10,16 @@ public enum Direction {
     WEST('<');
     final char ch;
 
+    public static Direction parse(char ch) {
+        switch (ch) {
+            case '^': return NORTH;
+            case 'v': return SOUTH;
+            case '>': return EAST;
+            case '<': return WEST;
+            default: throw new RuntimeException("Unknown direction " + ch);
+        }
+    }
+
     public Direction left() {
         switch (this) {
             case NORTH: return WEST;
