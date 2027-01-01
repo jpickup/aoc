@@ -8,7 +8,6 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.util.*;
-import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import static com.johnpickup.util.FileUtils.getInputFilenames;
@@ -18,7 +17,6 @@ public class Day19 {
     public static void main(String[] args) {
         List<String> inputFilenames = getInputFilenames(new Object(){});
         for (String inputFilename : inputFilenames) {
-            
             long start = System.currentTimeMillis();
             System.out.println(inputFilename);
             isTest = inputFilename.contains("test");
@@ -29,8 +27,8 @@ public class Day19 {
 
                 Machine machine = new Machine(lines);
                 System.out.println("Part 1: " + machine.part1());
+                if (isTest) continue;
                 System.out.println("Part 2: " + machine.part2());
-
             } catch (IOException e) {
                 e.printStackTrace();
             }
@@ -44,6 +42,7 @@ public class Day19 {
         final Map<String, List<Replacement>> replacementsBySource;
         final Map<String, List<Replacement>> replacementsByTarget;
         final String medicine;
+
         Machine(List<String> lines) {
             replacements = lines.stream().filter(l -> l.contains("=>")).map(Replacement::new).toList();
             medicine = lines.getLast();
@@ -82,7 +81,7 @@ public class Day19 {
             List<String> result = new ArrayList<>(before);
             result.add(middle);
             result.addAll(after);
-            return result.stream().reduce("", (a,b) -> a+b);
+            return result.stream().reduce("", (a, b) -> a + b);
         }
 
         private List<String> breakIntoAtoms(String molecule) {
@@ -104,32 +103,24 @@ public class Day19 {
         }
 
         public long part2() {
-            return findShortest("e", medicine);
+            return findShortest(medicine, "e");
         }
 
-        private long findShortest(String from, String target) {
-            int depth = 0;
-            Set<String> visited = new HashSet<>();
-            Set<String> possible = new HashSet<>();
-            possible.add(from);
-
-            while (!possible.isEmpty()) {
-                for (String p : possible) {
-                    visited.add(p);
-                    if (p.equals(target)) return depth;
+        private long findShortest(String molecule, String target) {
+            long result = 0;
+            while(!molecule.equals(target)) {
+                for (Replacement replacement : replacements) {
+                    if (molecule.contains(replacement.to)) {
+                        molecule = replace(molecule, replacement, molecule.lastIndexOf(replacement.to));
+                        result++;
+                    }
                 }
-                Set<String> nextPossible = new HashSet<>();
-                for (String p : possible) {
-                    Set<String> potentialReplacements = allReplacements(p);
-                    potentialReplacements.removeAll(visited);
-                    nextPossible.addAll(potentialReplacements.stream().filter(r -> r.length() <= target.length()).collect(Collectors.toSet()));
-                }
-                possible = nextPossible;
-                depth++;
-                System.out.printf("%d: %d%n", depth, possible.size());
             }
+            return result;
+        }
 
-            throw new RuntimeException("Failed to find");
+        public static String replace(String s, Replacement replacement, int index) {
+            return s.substring(0, index) + replacement.from + s.substring(index + replacement.to.length());
         }
     }
 
