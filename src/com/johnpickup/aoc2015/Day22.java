@@ -49,16 +49,8 @@ public class Day22 {
                 GameState gameState = GameState.initial(playerState, bossState);
                 Game game = new Game(gameState);
 
-                isDebug = isTest;       // enable debug for testing runs
-
-//                if (inputFilename.contains("test.txt"))game.test1();
-//                if (inputFilename.contains("test2.txt"))game.test2();
-
+                debugLevel = 0;
                 System.out.println("Part 1: " + game.solve(false));
-                // 802 too low (5.4s)
-                // 861 too low
-                // 1679 too high (9.7s)
-                long part2 = 0L;
                 System.out.println("Part 2: " + game.solve(true));
 
             } catch (IOException e) {
@@ -69,66 +61,74 @@ public class Day22 {
         }
     }
 
-    static boolean isDebug = false;
+    static int debugLevel = 0;
 
-    static void debug(String fmt, Object... args) {
-        if (isDebug) {
+    static void log(int level, String fmt, Object... args) {
+        if (level <= debugLevel) {
             System.out.printf(fmt, args);
         }
     }
 
     @RequiredArgsConstructor
     static class Game {
-        final GameState gameState;
+        final GameState initialGameState;
 
         public void test1() {
             runTestTurns(List.of(new Poison(), new MagicMissile()));
             runTestTurns(List.of(new MagicMissile(), new Drain()));
         }
 
-        public void test2() {
-            runTestTurns(List.of(new Recharge(), new Shield(), new Drain(), new Poison(), new MagicMissile()));
+        public void test() {
+            //runTestTurns(List.of(new Poison(), new Recharge(), new Shield(), new MagicMissile(), new Poison(), new MagicMissile(), new MagicMissile(), new MagicMissile()));
+
+            runTestTurns(List.of(new Poison(), new Drain(), new Recharge(), new Poison(), new Shield(), new Recharge(), new Poison(), new MagicMissile()));
         }
 
         private void runTestTurns(List<Spell> spells) {
-            debug("start test --------%n");
-            GameState state = gameState;
+            log(0, "start test --------%n");
+            GameState state = initialGameState;
             for (Spell spell : spells) {
-                debug("%s%n", state.toString());
-                state = state.playRound(spell, false);
+                log(0, "%s%n", state.toString());
+                Set<Spell> nextSpells = state.possibleNextSpells();
+                log(1, "Spells %s | next %s%n", state.spellsCast, nextSpells);
+
+                state = state.playRound(spell, true);
             }
-            debug("%s%n", state.toString());
-            debug("end test --------%n");
+            log(0, "%s%n", state.toString());
+            log(0, "end test --------%n");
         }
 
         public int solve(boolean hardMode) {
             int leastMana = 10_000;
 
-            Set<GameState> currentStates = Collections.singleton(gameState);
+            Set<GameState> currentStates = Collections.singleton(initialGameState);
 
             while (!currentStates.isEmpty()) {
                 Set<GameState> nextGameStates = new HashSet<>();
                 for (GameState state : currentStates) {
                     Set<Spell> nextSpells = state.possibleNextSpells();
+                    log(1, "Spells %s | next %s%n", state.spellsCast, nextSpells);
+
+                    if (nextSpells.isEmpty()) {
+                        continue;           // no more spells
+                    }
+
                     for (Spell nextSpell : nextSpells) {
                         GameState nextState = state.playRound(nextSpell, hardMode);
                         if (nextState.manaSpent >= leastMana) {
-                            debug("** DISCARD: Exceeded best known mana spend %d%n", nextState.manaSpent);
+                            log(2,"** DISCARD: Exceeded best known mana spend %d%n", nextState.manaSpent);
                             continue;
                         }
                         switch (nextState.phase) {
                             case WON :
                                 leastMana = nextState.manaSpent;
-                                System.out.printf("*** WON with spend %d from casting %s%n", nextState.manaSpent, nextState.spellsCast);
+                                log(0, "*** WON with spend %d from casting %s%n", nextState.manaSpent, nextState.spellsCast);
                                 break;
                             case IN_PROGRESS:
                                 nextGameStates.add(nextState);
                                 break;
                             case LOST:
-                                debug("** DISCARD: lost the game casting %s%n", nextState.spellsCast);
-                                if (nextState.spellsCast.toString().equals("[Recharge, Shield, Drain]")) {
-                                    debug("####HISTORY ###%n%s%n###%n",nextState.dumpHistory());
-                                }
+                                log(1,"** DISCARD: lost the game casting %s%n", nextState.spellsCast);
                                 break; // ignore
                         }
                     }
@@ -163,11 +163,16 @@ public class Day22 {
             BossState nextBossState = bossState;
 
             // player move
-            debug("-- Player turn --%n");
-            debug("- Player %s%n", playerState);
-            debug("- Boss %s%n", bossState);
+            log(2,"-- Player turn --%n");
+            log(2,"- Player %s%n", playerState);
+            log(2,"- Boss %s%n", bossState);
             if (hardMode) {
                 nextPlayerState = nextPlayerState.hardMode();
+            }
+            if (!nextPlayerState.alive()) {
+                return new GameState(time+1, nextPlayerState, this.bossState,
+                        this.spellsCast,
+                        GamePhase.LOST, this.manaSpent, nextSpellsCast, this);
             }
 
             List<Spell> playerTurnSpellsCast = new ArrayList<>();
@@ -182,9 +187,9 @@ public class Day22 {
             playerTurnSpellsCast.add(spell);
 
             // boss move
-            debug("-- Boss turn --%n");
-            debug("- Player %s%n", nextPlayerState);
-            debug("- Boss %s%n", nextBossState);
+            log(2,"-- Boss turn --%n");
+            log(2,"- Player %s%n", nextPlayerState);
+            log(2,"- Boss %s%n", nextBossState);
 
             List<Spell> bossTurnSpellsCast = new ArrayList<>();
             for (Spell spellInEffect : playerTurnSpellsCast.stream().filter(Spell::isInEffect).toList()) {
@@ -208,7 +213,7 @@ public class Day22 {
 
         Set<Spell> possibleNextSpells() {
             Set<Spell> allSpells = Set.of(new MagicMissile(), new Drain(), new Shield(), new Poison(), new Recharge());
-            Set<Spell> inEffect = spellsInEffect.stream().filter(Spell::isInEffect).collect(Collectors.toSet());
+            Set<Spell> inEffect = spellsInEffect.stream().filter(s -> s.timer > 1).collect(Collectors.toSet());
             return allSpells.stream()
                     .filter(s -> !isSameSpellType(s, inEffect))     // not already active
                     .filter(s -> s.cost() <= playerState.mana)      // affordable
@@ -221,7 +226,7 @@ public class Day22 {
 
         @Override
         public String toString() {
-            return String.format("Time: %d%n- Player: %s%n- Boss: %s%n- Phase: %s%n- Spells: %s", time, playerState, bossState, phase, spellsCast);
+            return String.format("Time: %d%n- Player: %s%n- Boss: %s%n- Phase: %s%n- Spells: %s%n- Spent: %d", time, playerState, bossState, phase, spellsCast, manaSpent);
         }
 
         public String dumpHistory() {
@@ -272,12 +277,12 @@ public class Day22 {
 
         public PlayerState applyBossAttack(BossState bossState) {
             int hit = Math.max(bossState.damage - armor, 1);
-            debug("Boss attacks for %d damage%n%n", hit);
+            log(2, "Boss attacks for %d damage%n%n", hit);
             return new PlayerState(hitPoints - hit, mana, armor);
         }
 
         public PlayerState hardMode() {
-            debug("Hard mode causes 1 damage%n%n");
+            log(2, "Hard mode causes 1 damage%n%n");
             return new PlayerState(hitPoints - 1, mana, armor);
         }
 
@@ -330,16 +335,16 @@ public class Day22 {
 
         Triple<PlayerState, BossState, Spell> apply(GameState gameState, PlayerState playerState, BossState bossState) {
             if (timer < 0) throw new RuntimeException("Timer < 0!");
-            if (timer == 0) return new Triple<>(revertPlayer(gameState, playerState), bossState, this);
             BossState newBossState = playerState.alive() ? applyToBoss(gameState, bossState) : bossState;
             PlayerState newPlayerState = newBossState.alive() ? applyToPlayer(gameState, playerState) : playerState;
             Spell newSpell = decremented();
+            if (newSpell.timer == 0) newPlayerState = revertPlayer(gameState, newPlayerState);
 
             return new Triple<>(newPlayerState, newBossState, newSpell);
         }
 
         public PlayerState cast(PlayerState playerState) {
-            debug("Player casts %s%n", this.getClass().getSimpleName());
+            log(2, "Player casts %s%n", this.getClass().getSimpleName());
             return playerState.spendMana(cost());
         }
 
@@ -352,7 +357,7 @@ public class Day22 {
         protected abstract PlayerState applyToPlayer(GameState gameState, PlayerState playerState);
 
         protected PlayerState revertPlayer(GameState gameState, PlayerState playerState) {
-            debug("%s wears off%n", this.getClass().getSimpleName());
+            log(2, "%s wears off%n", this.getClass().getSimpleName());
             return playerState;
         }
         protected abstract BossState applyToBoss(GameState gameState, BossState bossState);
@@ -406,7 +411,7 @@ public class Day22 {
         }
 
         protected BossState applyToBoss(GameState gameState, BossState bossState) {
-            debug("Magic missile deals 4 damage; timer is now %d%n", nextTimer());
+            log(2, "Magic missile deals 4 damage; timer is now %d%n", nextTimer());
             return bossState.hit(4);
         }
 
@@ -436,7 +441,7 @@ public class Day22 {
         }
 
         protected BossState applyToBoss(GameState gameState, BossState bossState) {
-            debug("Drain deals 2 damage; timer is now %d%n", nextTimer());
+            log(2, "Drain deals 2 damage; timer is now %d%n", nextTimer());
             return bossState.hit(2);
         }
 
@@ -446,7 +451,7 @@ public class Day22 {
         }
 
         protected PlayerState applyToPlayer(GameState gameState, PlayerState playerState) {
-            debug("Drain provides 2 recovery; timer is now %d%n", nextTimer());
+            log(2, "Drain provides 2 recovery; timer is now %d%n", nextTimer());
             return playerState.recover(2);
         }
     }
@@ -476,12 +481,12 @@ public class Day22 {
         }
 
         protected PlayerState applyToPlayer(GameState gameState, PlayerState playerState) {
-            debug("Shield improves 7 armor; timer is now %d%n", nextTimer());
+            log(2, "Shield improves 7 armor; timer is now %d%n", nextTimer());
             return playerState.improveArmor(7);
         }
 
         protected PlayerState revertPlayer(GameState gameState, PlayerState playerState) {
-            debug("Shield no longer improves armor; timer is now %d%n", nextTimer());
+            log(2, "Shield no longer improves armor; timer is now %d%n", nextTimer());
             return playerState.improveArmor(0);
         }
     }
@@ -502,7 +507,7 @@ public class Day22 {
         }
 
         protected BossState applyToBoss(GameState gameState, BossState bossState) {
-            debug("Poison deals 3 damage; timer is now %d%n", nextTimer());
+            log(2, "Poison deals 3 damage; timer is now %d%n", nextTimer());
             return bossState.hit(3);
         }
 
@@ -541,7 +546,7 @@ public class Day22 {
         }
 
         protected PlayerState applyToPlayer(GameState gameState, PlayerState playerState) {
-            debug("Recharge provides 101 mana; its timer is now %d%n", nextTimer());
+            log(2, "Recharge provides 101 mana; its timer is now %d%n", nextTimer());
             return playerState.addMana(101);
         }
     }
