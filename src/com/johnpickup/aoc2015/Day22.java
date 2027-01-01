@@ -27,20 +27,6 @@ public class Day22 {
                         .filter(s -> !s.isEmpty())
                         .toList();
 
-                /* Test 1 - expected
-                    Poison          173
-                    Magic Missile   53
-                    TOTAL           226
-                 */
-                /* Test 2 - expected
-                    Recharge		229
-                    Shield			113
-                    Drain			73
-                    Poison			173
-                    Magic Missile	53
-                    TOTAL           641
-                */
-
                 int playerStartHitPoints = isTest ? 10 : 50;
                 int playerStartMana = isTest ? 250 : 500;
 
@@ -72,17 +58,6 @@ public class Day22 {
     @RequiredArgsConstructor
     static class Game {
         final GameState initialGameState;
-
-        public void test1() {
-            runTestTurns(List.of(new Poison(), new MagicMissile()));
-            runTestTurns(List.of(new MagicMissile(), new Drain()));
-        }
-
-        public void test() {
-            //runTestTurns(List.of(new Poison(), new Recharge(), new Shield(), new MagicMissile(), new Poison(), new MagicMissile(), new MagicMissile(), new MagicMissile()));
-
-            runTestTurns(List.of(new Poison(), new Drain(), new Recharge(), new Poison(), new Shield(), new Recharge(), new Poison(), new MagicMissile()));
-        }
 
         private void runTestTurns(List<Spell> spells) {
             log(0, "start test --------%n");
