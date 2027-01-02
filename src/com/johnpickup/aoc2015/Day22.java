@@ -74,7 +74,7 @@ public class Day22 {
         }
 
         public int solve(boolean hardMode) {
-            int leastMana = 10_000;
+            int leastMana = Integer.MAX_VALUE;
 
             Set<GameState> currentStates = Collections.singleton(initialGameState);
 
@@ -203,14 +203,6 @@ public class Day22 {
         public String toString() {
             return String.format("Time: %d%n- Player: %s%n- Boss: %s%n- Phase: %s%n- Spells: %s%n- Spent: %d", time, playerState, bossState, phase, spellsCast, manaSpent);
         }
-
-        public String dumpHistory() {
-            String result = "";
-            if (previous != null) result += previous.dumpHistory();
-            result += this;
-            result += "\n----------\n";
-            return result;
-        }
     }
 
     enum GamePhase {
@@ -218,7 +210,6 @@ public class Day22 {
         WON,
         LOST;
     }
-
 
     @RequiredArgsConstructor
     @EqualsAndHashCode
