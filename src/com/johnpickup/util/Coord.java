@@ -132,8 +132,8 @@ public class Coord implements Comparable<Coord> {
         return switch (direction) {
             case NORTH -> add(new Coord(0, -distance));
             case SOUTH -> add(new Coord(0, distance));
-            case EAST -> add(new Coord(-distance, 0));
-            case WEST -> add(new Coord(distance, 0));
+            case EAST -> add(new Coord(distance, 0));
+            case WEST -> add(new Coord(-distance, 0));
         };
     }
 
