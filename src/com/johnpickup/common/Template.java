@@ -7,15 +7,15 @@ import java.util.List;
 import java.util.stream.Stream;
 
 import static com.johnpickup.util.FileUtils.getInputFilenames;
+import static com.johnpickup.util.Logging.log;
 
 public class Template {
     static boolean isTest;
     public static void main(String[] args) {
         List<String> inputFilenames = getInputFilenames(new Object(){});
         for (String inputFilename : inputFilenames) {
-            
             long start = System.currentTimeMillis();
-            System.out.println(inputFilename);
+            log("%s%n", inputFilename);
             isTest = inputFilename.contains("test");
             try (Stream<String> stream = Files.lines(Paths.get(inputFilename))) {
                 List<String> lines = stream
@@ -23,16 +23,14 @@ public class Template {
                         .toList();
 
                 long part1 = 0L;
-                System.out.println("Part 1: " + part1);
+                log("Part 1: %d%n", part1);
                 long part2 = 0L;
-                System.out.println("Part 2: " + part2);
-
+                log("Part 2: %d%n", part2);
             } catch (IOException e) {
                 e.printStackTrace();
             }
             long end = System.currentTimeMillis();
-            System.out.println("Time: " + (end - start) + "ms");
+            log("Time: " + (end - start) + "ms");
         }
     }
-
 }
